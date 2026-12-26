@@ -27,7 +27,7 @@ dependencies {
 //    implementation("io.rsocket:rsocket-core:1.1.4")
 //    implementation("io.rsocket:rsocket-transport-netty:1.1.4")
     implementation("io.rsocket:rsocket-core:0.11.13")
-    implementation("io.rsocket:rsocket-transport-netty:0.11.13")
+    implementation("io.rsocket:rsocket-transport-netty:1.1.5")
 
     testImplementation("org.junit.jupiter:junit-jupiter-engine:5.10.0")
     testImplementation("org.junit.jupiter:junit-jupiter-params:5.10.0")

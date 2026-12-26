@@ -30,7 +30,7 @@ dependencies {
     implementation("io.rsocket:rsocket-transport-netty:0.11.13")
 
     testImplementation("org.junit.jupiter:junit-jupiter-engine:5.10.0")
-    testImplementation("org.junit.jupiter:junit-jupiter-params:5.10.0")
+    testImplementation("org.junit.jupiter:junit-jupiter-params:6.1.3")
     testImplementation("org.junit.jupiter:junit-jupiter-api:5.10.0")
     testImplementation("org.junit.vintage:junit-vintage-engine:5.10.0")
 

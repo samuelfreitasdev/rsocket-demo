@@ -2,7 +2,10 @@ package br.com.sf.rsocket.server
 
 import br.com.sf.rsocket.server.publisher.DataPublisher
 import br.com.sf.rsocket.server.publisher.GameController
-import io.rsocket.*
+import io.rsocket.Payload
+import io.rsocket.RSocket
+import io.rsocket.SocketAcceptor
+import io.rsocket.core.RSocketServer
 import io.rsocket.transport.netty.server.TcpServerTransport
 import org.reactivestreams.Publisher
 import reactor.core.Disposable
@@ -19,12 +22,11 @@ class Server {
 
     private val gameController: GameController = GameController("Server Player")
 
-    private val server: Disposable = RSocketFactory.receive()
-        .acceptor { _: ConnectionSetupPayload?, _: RSocket -> Mono.just(RSocketImpl(dataPublisher, gameController)) }
-        .transport(TcpServerTransport.create("localhost", TCP_PORT))
-        .start()
+    private val server: Disposable = RSocketServer
+        .create(SocketAcceptor.with(RSocketImpl(dataPublisher, gameController)))
+        .bind(TcpServerTransport.create("localhost", TCP_PORT))
         .doOnNext { LOG.info("Server started") }
-        .subscribe()
+        .block()!!
 
     fun dispose() {
         dataPublisher.complete()
@@ -35,7 +37,7 @@ class Server {
     private class RSocketImpl(
         private val dataPublisher: DataPublisher,
         private val gameController: GameController
-    ) : AbstractRSocket() {
+    ) : RSocket {
         override fun requestResponse(payload: Payload): Mono<Payload> {
             return try {
                 Mono.just(payload) // reflect the payload back to the sender

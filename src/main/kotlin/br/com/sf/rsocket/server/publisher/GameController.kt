@@ -5,6 +5,7 @@ import io.rsocket.util.DefaultPayload
 import org.reactivestreams.Publisher
 import org.reactivestreams.Subscriber
 import reactor.core.publisher.Flux
+import reactor.core.publisher.FluxSink
 import java.util.logging.Logger
 import kotlin.math.ceil
 
@@ -16,7 +17,6 @@ class GameController(private val playerName: String) : Publisher<Payload> {
     private val shots: List<Long> = generateShotList()
     private var truce = false
 
-    private lateinit var subscriber: Subscriber<in Payload>
 
     /**
      * Create a random list of time intervals, 0-1000ms
@@ -32,14 +32,14 @@ class GameController(private val playerName: String) : Publisher<Payload> {
     }
 
     override fun subscribe(subscriber: Subscriber<in Payload>) {
-        this.subscriber = subscriber
-        fireAtWill()
+        // Flux.create handles onSubscribe and backpressure, which RSocket 1.x requires
+        Flux.create(::fireAtWill).subscribe(subscriber)
     }
 
     /**
      * Publish game events asynchronously
      */
-    private fun fireAtWill() {
+    private fun fireAtWill(sink: FluxSink<Payload>) {
         val generator = Runnable {
             for (shotDelay in shots) {
                 try {
@@ -50,7 +50,7 @@ class GameController(private val playerName: String) : Publisher<Payload> {
 
                     LOG.info("$playerName: bang!")
                     val payload = DefaultPayload.create("bang!")
-                    subscriber.onNext(payload)
+                    sink.next(payload)
                 } catch (x: InterruptedException) {
                     LOG.severe(x.message)
                 }
@@ -58,9 +58,9 @@ class GameController(private val playerName: String) : Publisher<Payload> {
 
             if (!truce) {
                 LOG.info("${playerName}: I give up!")
-                subscriber.onNext(DefaultPayload.create("I give up"))
+                sink.next(DefaultPayload.create("I give up"))
             }
-            subscriber.onComplete()
+            sink.complete()
         }
 
         Thread(generator).start()

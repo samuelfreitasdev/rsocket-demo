@@ -1,5 +1,5 @@
 plugins {
-    kotlin("jvm") version "1.9.0"
+    kotlin("jvm") version "2.5.0"
     application
 }
 
@@ -15,7 +15,7 @@ tasks.test {
 }
 
 kotlin {
-    jvmToolchain(8)
+    jvmToolchain(21)
 }
 
 application {
@@ -24,15 +24,11 @@ application {
 
 dependencies {
 
-//    implementation("io.rsocket:rsocket-core:1.1.4")
-//    implementation("io.rsocket:rsocket-transport-netty:1.1.4")
-    implementation("io.rsocket:rsocket-core:0.11.13")
-    implementation("io.rsocket:rsocket-transport-netty:0.11.13")
+    implementation("io.rsocket:rsocket-core:1.1.5")
+    implementation("io.rsocket:rsocket-transport-netty:1.1.5")
 
-    testImplementation("org.junit.jupiter:junit-jupiter-engine:5.10.0")
-    testImplementation("org.junit.jupiter:junit-jupiter-params:5.10.0")
-    testImplementation("org.junit.jupiter:junit-jupiter-api:5.10.0")
-    testImplementation("org.junit.vintage:junit-vintage-engine:5.10.0")
+    testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     testImplementation(kotlin("test"))
 }

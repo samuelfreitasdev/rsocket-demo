@@ -3,7 +3,7 @@ package br.com.sf.rsocket.client
 import br.com.sf.rsocket.server.Server
 import io.rsocket.Payload
 import io.rsocket.RSocket
-import io.rsocket.RSocketFactory
+import io.rsocket.core.RSocketConnector
 import io.rsocket.transport.netty.client.TcpClientTransport
 import io.rsocket.util.DefaultPayload
 import reactor.core.publisher.Flux
@@ -14,9 +14,7 @@ import java.util.*
 
 class FireNForgetClient {
 
-    private val socket: RSocket = RSocketFactory.connect()
-        .transport(TcpClientTransport.create("localhost", Server.TCP_PORT))
-        .start()
+    private val socket: RSocket = RSocketConnector.connectWith(TcpClientTransport.create("localhost", Server.TCP_PORT))
         .block()!!
 
     private var data: List<Float> = Collections.unmodifiableList(generateData())
@@ -28,7 +26,7 @@ class FireNForgetClient {
         Flux.interval(Duration.ofMillis(500))
             .take(data.size.toLong())
             .map(::createFloatPayload)
-            .flatMap { payload: Payload? ->
+            .flatMap { payload: Payload ->
                 socket.fireAndForget(
                     payload
                 )

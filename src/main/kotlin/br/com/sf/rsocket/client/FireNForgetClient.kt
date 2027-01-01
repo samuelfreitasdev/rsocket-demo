@@ -12,7 +12,7 @@ import java.time.Duration
 import java.util.*
 
 
-class FireNForgetClient {
+class FireNForgetClient(private val interval: Duration = Duration.ofMillis(500)) {
 
     private val socket: RSocket = RSocketConnector.connectWith(TcpClientTransport.create("localhost", Server.TCP_PORT))
         .block()!!
@@ -20,10 +20,10 @@ class FireNForgetClient {
     private var data: List<Float> = Collections.unmodifiableList(generateData())
 
     /**
-     * Send binary velocity (float) every 50ms
+     * Send binary velocity (float) once per interval
      */
     fun sendData() {
-        Flux.interval(Duration.ofMillis(500))
+        Flux.interval(interval)
             .take(data.size.toLong())
             .map(::createFloatPayload)
             .flatMap { payload: Payload ->

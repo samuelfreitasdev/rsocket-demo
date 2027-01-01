@@ -14,14 +14,14 @@ import reactor.core.publisher.Mono
 import java.util.logging.Logger
 
 
-class Server {
+class Server(maxShotDelayMillis: Long = GameController.DEFAULT_MAX_SHOT_DELAY_MILLIS) {
 
     private val LOG: Logger = Logger.getLogger(Server::class.java.name)
 
     private val dataPublisher: DataPublisher = DataPublisher()
 
     private val server: Disposable = RSocketServer
-        .create(SocketAcceptor.with(RSocketImpl(dataPublisher)))
+        .create(SocketAcceptor.with(RSocketImpl(dataPublisher, maxShotDelayMillis)))
         .bind(TcpServerTransport.create("localhost", TCP_PORT))
         .doOnNext { LOG.info("Server started") }
         .block()!!
@@ -32,7 +32,10 @@ class Server {
     }
 
 
-    private class RSocketImpl(private val dataPublisher: DataPublisher) : RSocket {
+    private class RSocketImpl(
+        private val dataPublisher: DataPublisher,
+        private val maxShotDelayMillis: Long
+    ) : RSocket {
         override fun requestResponse(payload: Payload): Mono<Payload> {
             return try {
                 Mono.just(payload) // reflect the payload back to the sender
@@ -56,7 +59,7 @@ class Server {
 
         override fun requestChannel(payloads: Publisher<Payload>): Flux<Payload> {
             // one controller per channel, so a truce does not carry over to the next game
-            val gameController = GameController("Server Player")
+            val gameController = GameController("Server Player", maxShotDelayMillis)
             Flux.from(payloads)
                 .subscribe(gameController::processPayload)
             return Flux.from(gameController)

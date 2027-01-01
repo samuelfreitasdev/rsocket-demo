@@ -14,10 +14,15 @@ class ChannelClient {
     private val socket = RSocketConnector.connectWith(TcpClientTransport.create("localhost", TCP_PORT))
         .block()!!
 
-    fun playGame() {
-        socket.requestChannel(Flux.from(gameController))
+    /**
+     * Play one game and return the messages received from the server
+     */
+    fun playGame(): List<String> {
+        return socket.requestChannel(Flux.from(gameController))
             .doOnNext(gameController::processPayload)
-            .blockLast()
+            .map { it.dataUtf8 }
+            .collectList()
+            .block()!!
     }
 
     fun dispose() {

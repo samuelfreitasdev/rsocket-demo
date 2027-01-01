@@ -5,27 +5,38 @@ import br.com.sf.rsocket.client.FireNForgetClient
 import br.com.sf.rsocket.client.ReqResClient
 import br.com.sf.rsocket.client.ReqStreamClient
 import br.com.sf.rsocket.server.Server
-import org.junit.jupiter.api.AfterEach
+import io.rsocket.Payload
+import io.rsocket.core.RSocketConnector
+import io.rsocket.transport.netty.client.TcpClientTransport
+import io.rsocket.util.DefaultPayload
+import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
 import reactor.core.Disposable
+import reactor.core.publisher.Flux
+import reactor.core.publisher.Mono
+import java.time.Duration
 import java.util.logging.Level
 import java.util.logging.Logger
 
 
+// one server for the whole class: the port is not always free right after a server is disposed
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class RSocketIntegrationTest {
 
     private val LOG: Logger = Logger.getLogger(RSocketIntegrationTest::class.java.name)
 
     private var server: Server? = null
 
-    @BeforeEach
+    @BeforeAll
     fun setUp() {
         server = Server()
     }
 
-    @AfterEach
+    @AfterAll
     fun tearDown() {
         server!!.dispose()
     }
@@ -80,16 +91,39 @@ class RSocketIntegrationTest {
     }
 
     @Test
-    fun `when running channel game then log the results`() {
-        val client1 = ChannelClient()
-        val client2 = ChannelClient()
+    fun `when running channel game then each client receives the server shots`() {
+        repeat(2) {
+            val client = ChannelClient()
 
-        client1.playGame()
-        client2.playGame()
+            val messages = client.playGame()
+            client.dispose()
 
-        client1.dispose()
-        client2.dispose()
+            // the server shoots until it gives up, or until the client does
+            assertEquals("bang!", messages.firstOrNull())
+            assertTrue(messages.dropLast(1).all { it == "bang!" }, "Unexpected messages: $messages")
+            assertTrue(messages.last() in listOf("bang!", "I give up"), "Unexpected messages: $messages")
+        }
     }
 
+    @Test
+    fun `when a client gives up then the next channel still receives shots`() {
+        openChannel(Flux.just(DefaultPayload.create("I give up")).concatWith(Flux.never()))
+            .then()
+            .block(Duration.ofSeconds(15))
+
+        // a channel only opens with the first payload
+        val firstShot = openChannel(Flux.just(DefaultPayload.create("ready")).concatWith(Flux.never()))
+            .next()
+            .block(Duration.ofSeconds(5))
+
+        assertEquals("bang!", firstShot)
+    }
+
+    private fun openChannel(payloads: Flux<Payload>): Flux<String> =
+        Flux.usingWhen(
+            RSocketConnector.connectWith(TcpClientTransport.create("localhost", Server.TCP_PORT)),
+            { socket -> socket.requestChannel(payloads).map { it.dataUtf8 } },
+            { socket -> Mono.fromRunnable<Void> { socket.dispose() } }
+        )
 
 }

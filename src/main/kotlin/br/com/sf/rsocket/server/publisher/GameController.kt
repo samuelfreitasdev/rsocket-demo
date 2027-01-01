@@ -10,7 +10,10 @@ import java.util.logging.Logger
 import kotlin.math.ceil
 
 
-class GameController(private val playerName: String) : Publisher<Payload> {
+class GameController(
+    private val playerName: String,
+    private val maxShotDelayMillis: Long = DEFAULT_MAX_SHOT_DELAY_MILLIS
+) : Publisher<Payload> {
 
     private val LOG: Logger = Logger.getLogger(GameController::class.java.name)
 
@@ -19,12 +22,12 @@ class GameController(private val playerName: String) : Publisher<Payload> {
 
 
     /**
-     * Create a random list of time intervals, 0-1000ms
+     * Create a random list of time intervals, up to maxShotDelayMillis
      *
      * @return List of time intervals
      */
     private fun generateShotList(): List<Long> {
-        return List(SHOT_COUNT) { ceil(Math.random() * 1000).toLong() }
+        return List(SHOT_COUNT) { ceil(Math.random() * maxShotDelayMillis).toLong() }
     }
 
     override fun subscribe(subscriber: Subscriber<in Payload>) {
@@ -79,5 +82,6 @@ class GameController(private val playerName: String) : Publisher<Payload> {
 
     companion object {
         private const val SHOT_COUNT = 10
+        const val DEFAULT_MAX_SHOT_DELAY_MILLIS = 1000L
     }
 }

@@ -7,9 +7,9 @@ import io.rsocket.transport.netty.client.TcpClientTransport
 import reactor.core.publisher.Flux
 
 
-class ChannelClient {
+class ChannelClient(maxShotDelayMillis: Long = GameController.DEFAULT_MAX_SHOT_DELAY_MILLIS) {
 
-    private val gameController: GameController = GameController("Client Player")
+    private val gameController: GameController = GameController("Client Player", maxShotDelayMillis)
 
     private val socket = RSocketConnector.connectWith(TcpClientTransport.create("localhost", TCP_PORT))
         .block()!!

@@ -19,6 +19,9 @@ import reactor.core.Disposable
 import reactor.core.publisher.Flux
 import reactor.core.publisher.Mono
 import java.time.Duration
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.logging.Level
 import java.util.logging.Logger
 
@@ -33,7 +36,7 @@ class RSocketIntegrationTest {
 
     @BeforeAll
     fun setUp() {
-        server = Server()
+        server = Server(MAX_SHOT_DELAY_MILLIS)
     }
 
     @AfterAll
@@ -54,22 +57,23 @@ class RSocketIntegrationTest {
     @Test
     fun `when sending stream then receive the same stream`() {
         // create the client that pushes data to the server and start sending
-        val fnfClient = FireNForgetClient()
+        val fnfClient = FireNForgetClient(Duration.ofMillis(10))
         // create a client to read a stream from the server and subscribe to events
         val streamClient = ReqStreamClient()
 
         // get the data that is used by the client
         val data: List<Float> = fnfClient.getData()
         // create a place to count the results
-        val dataReceived: MutableList<Float> = ArrayList()
+        val dataReceived: MutableList<Float> = CopyOnWriteArrayList()
+        val allReceived = CountDownLatch(data.size)
 
         // assert that the data received is the same as the data sent
         val subscription: Disposable = streamClient.getDataStream()
             .index()
             .subscribe(
                 { tuple ->
-                    assertEquals(data[tuple.t1.toInt()], tuple.t2, "Wrong value")
                     dataReceived.add(tuple.t2)
+                    allReceived.countDown()
                     LOG.info("Received: ${tuple.t1}: ${tuple.t2}")
                 }
             ) { err -> LOG.log(Level.SEVERE, err.message) }
@@ -77,23 +81,19 @@ class RSocketIntegrationTest {
         // start sending the data
         fnfClient.sendData()
 
-        // wait a short time for the data to complete then dispose everything
-        try {
-            Thread.sleep(500)
-        } catch (_: Exception) {
-        }
+        // wait for the data to arrive then dispose everything
+        allReceived.await(5, TimeUnit.SECONDS)
         subscription.dispose()
         fnfClient.dispose()
         streamClient.dispose()
 
-        // verify the item count
-        assertEquals(data.size, dataReceived.size, "Wrong data count received")
+        assertEquals(data, dataReceived)
     }
 
     @Test
     fun `when running channel game then each client receives the server shots`() {
         repeat(2) {
-            val client = ChannelClient()
+            val client = ChannelClient(MAX_SHOT_DELAY_MILLIS)
 
             val messages = client.playGame()
             client.dispose()
@@ -126,4 +126,8 @@ class RSocketIntegrationTest {
             { socket -> Mono.fromRunnable<Void> { socket.dispose() } }
         )
 
+    private companion object {
+        // short delays keep the games fast
+        const val MAX_SHOT_DELAY_MILLIS = 50L
+    }
 }

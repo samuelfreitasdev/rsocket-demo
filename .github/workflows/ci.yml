@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# a new push to a pull request cancels the run in progress
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest

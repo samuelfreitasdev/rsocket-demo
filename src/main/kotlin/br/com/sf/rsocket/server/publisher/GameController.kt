@@ -24,11 +24,7 @@ class GameController(private val playerName: String) : Publisher<Payload> {
      * @return List of time intervals
      */
     private fun generateShotList(): List<Long> {
-        return Flux.range(1, SHOT_COUNT)
-            .map { _: Int -> ceil(Math.random() * 1000) }
-            .map { it.toLong() }
-            .collectList()
-            .block()!!
+        return List(SHOT_COUNT) { ceil(Math.random() * 1000).toLong() }
     }
 
     override fun subscribe(subscriber: Subscriber<in Payload>) {
